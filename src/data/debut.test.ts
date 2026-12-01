@@ -31,6 +31,7 @@ describe("debutResolver", () => {
   it("prefers the chapter and falls back to the volume", () => {
     expect(debut({ chapter: 0 })).toBe(0);
     expect(debut({ volume: 1, episode: 5 })).toBe(2);
+    expect(debut({ revealed_chapter: 3, episode: 5 })).toBe(3);
     expect(debut({ episode: 5 })).toBeUndefined();
     expect(debut(undefined)).toBeUndefined();
   });
