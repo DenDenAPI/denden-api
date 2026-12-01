@@ -247,8 +247,30 @@ function checkCharacters(
   debutOf: (first: FirstAppearance | undefined) => number | undefined,
   issues: string[],
 ): void {
+  const entityDebut = new Map<string, number | undefined>();
+  for (const [type, records] of [
+    ["crew", dataset.crews],
+    ["organization", dataset.organizations],
+    ["location", dataset.locations],
+  ] as const) {
+    for (const record of records) entityDebut.set(`${type}:${record.slug}`, debutOf(record.first_appearance));
+  }
+  // A link names the place or group, so it cannot be known before that record is.
+  const checkLinkDebut = (label: string, key: string, chapter: number | undefined) => {
+    if (chapter === undefined || !entityDebut.has(key)) return;
+    const debut = entityDebut.get(key);
+    if (debut === undefined || chapter < debut) {
+      issues.push(`${label}: revealed chapter ${chapter} is before ${key.split(":")[1]} first appears`);
+    }
+  };
   for (const character of dataset.characters) {
     const label = `characters/${character.slug}`;
+    for (const ref of [...(character.affiliations ?? []), ...(character.residences ?? [])]) {
+      checkLinkDebut(label, `${ref.type}:${ref.slug}`, ref.revealed_chapter);
+    }
+    if (character.origin?.location) {
+      checkLinkDebut(`${label} origin`, `location:${character.origin.location}`, character.origin.revealed_chapter);
+    }
     checkEntityRefs(`${label} affiliations`, character.affiliations ?? [], known, issues);
     checkEntityRefs(`${label} residences`, character.residences ?? [], known, issues);
     if (character.origin?.location && !known.location.has(character.origin.location)) {

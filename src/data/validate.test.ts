@@ -253,6 +253,29 @@ describe("validateDataset", () => {
     expect(issues).toContain("characters/unknown-book: unknown first revealed chapter 99");
   });
 
+  it("rejects a link revealed before the place it names first appears", () => {
+    const root = dataset();
+    write(root, "locations", "late-island", {
+      slug: "late-island",
+      name: { en: "Late Island" },
+      canon: "manga",
+      first_appearance: { chapter: 5 },
+      affiliations: [],
+    });
+    write(root, "characters", "first-character", {
+      slug: "first-character",
+      name: { en: "First Character" },
+      canon: "manga",
+      status: "alive",
+      first_appearance: { chapter: 1 },
+      residences: [{ type: "location", slug: "late-island", status: "current", revealed_chapter: 3 }],
+      origin: { location: "late-island", revealed_chapter: 5 },
+    });
+    const { issues } = validateDataset(root);
+    expect(issues).toContain("characters/first-character: revealed chapter 3 is before late-island first appears");
+    expect(issues.some((issue) => issue.startsWith("characters/first-character origin"))).toBe(false);
+  });
+
   it("rejects a cycle between parent locations", () => {
     const root = dataset();
     for (const [slug, parent] of [["island-a", "island-b"], ["island-b", "island-a"]] as const) {
