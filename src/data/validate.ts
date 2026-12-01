@@ -199,6 +199,9 @@ function checkFirstAppearance(
   if (first?.volume !== undefined && volumeChapter(first.volume) === undefined) {
     issues.push(`${label}: first volume ${first.volume} is unknown or has no release date`);
   }
+  if (first?.revealed_chapter !== undefined && !chapters.has(first.revealed_chapter)) {
+    issues.push(`${label}: unknown first revealed chapter ${first.revealed_chapter}`);
+  }
   if (first?.chapter !== undefined && !chapters.has(first.chapter)) {
     issues.push(`${label}: unknown first chapter ${first.chapter}`);
   }

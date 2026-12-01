@@ -7,7 +7,8 @@ interface Dated {
 
 /**
  * Chapter from which a reader can know a record. A record first seen in a volume's extra pages, such as an SBS,
- * counts from the last chapter out when that volume was released, like any other book fact.
+ * counts from the last chapter out when that volume was released, like any other book fact. A record only found
+ * in another book, such as a Vivre Card, stores that chapter itself.
  */
 export function debutResolver(chapters: Dated[], volumes: Dated[]) {
   // Chapter 0 was published years after the start of the series, so it never closes a volume.
@@ -23,6 +24,6 @@ export function debutResolver(chapters: Dated[], volumes: Dated[]) {
   return {
     volumeChapter,
     debut: (first: FirstAppearance | undefined): number | undefined =>
-      first?.chapter ?? (first?.volume !== undefined ? volumeChapter(first.volume) : undefined),
+      first?.chapter ?? (first?.volume !== undefined ? volumeChapter(first.volume) : first?.revealed_chapter),
   };
 }

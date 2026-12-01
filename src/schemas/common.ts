@@ -47,10 +47,20 @@ export const FirstAppearanceSchema = z
         "Volume whose extra pages, such as an SBS, first show or name a record that appears in no chapter. " +
           "Spoiler filters count it from the last chapter out when the volume was released.",
       ),
+    revealed_chapter: z
+      .number()
+      .int()
+      .nonnegative()
+      .optional()
+      .describe(
+        "For a record that appears in no chapter and no volume extra, only in another book such as a Vivre Card: " +
+          "the last chapter out when that book was released. Spoiler filters count the record from it.",
+      ),
   })
-  .refine((first) => first.chapter === undefined || first.volume === undefined, {
-    message: "a first appearance in a chapter needs no volume",
-  });
+  .refine(
+    (first) => [first.chapter, first.volume, first.revealed_chapter].filter((value) => value !== undefined).length <= 1,
+    { message: "a first appearance takes only one of chapter, volume and revealed chapter" },
+  );
 
 /** Chapter by which a reader can know this value. Without it, spoiler filters hide the value. */
 export const RevealedChapterSchema = z.number().int().nonnegative();
