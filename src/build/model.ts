@@ -1,9 +1,11 @@
 import { nameSection, translatedForms } from "../api/i18n.js";
 import type { Cover, Covers } from "../api/ports.js";
 import { COLLECTIONS, type CollectionName } from "../api/resources.js";
+import { debutResolver } from "../data/debut.js";
 import type { Dataset } from "../data/validate.js";
 import { createOpenApiDocument } from "../openapi/spec.js";
 import type { Attribution } from "../schemas/attribution.js";
+import type { FirstAppearance } from "../schemas/common.js";
 import type { Glossary } from "../schemas/glossary.js";
 
 // Records are validated before reaching this module and are handled generically here.
@@ -92,12 +94,16 @@ function publicId(collection: CollectionName, record: Loose): string {
   return record.slug as string;
 }
 
-function firstChapter(collection: CollectionName, record: Loose): number | null {
+function firstChapter(
+  collection: CollectionName,
+  record: Loose,
+  debut: (first: FirstAppearance | undefined) => number | undefined,
+): number | null {
   if (collection === "chapters") return record.number as number;
   if (collection === "volumes") return record.chapters.start as number;
   if (collection === "sagas" || collection === "arcs") return record.chapters?.ranges[0]?.start ?? null;
   if (collection === "episodes") return null;
-  return record.first_appearance?.chapter ?? null;
+  return debut(record.first_appearance) ?? null;
 }
 
 function expand(ranges: { start: number; end: number | null }[], last: number): number[] {
@@ -131,6 +137,7 @@ export function buildOutput(dataset: Dataset, attribution: Attribution, glossary
     const section = nameSection(collection);
     return section ? translatedForms(glossary, section, name)[0] : undefined;
   };
+  const { debut } = debutResolver(dataset.chapters, dataset.volumes);
   const entries = new Map<CollectionName, Map<string, { id: string; name: string; first: number | null }>>();
   for (const collection of COLLECTIONS) {
     const entry = new Map<string, { id: string; name: string; first: number | null }>();
@@ -138,7 +145,7 @@ export function buildOutput(dataset: Dataset, attribution: Attribution, glossary
       entry.set(record.slug, {
         id: publicId(collection, record),
         name: record.name.en,
-        first: firstChapter(collection, record),
+        first: firstChapter(collection, record, debut),
       });
     }
     entries.set(collection, entry);

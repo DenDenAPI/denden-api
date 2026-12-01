@@ -37,10 +37,20 @@ export const YearsSchema = z.strictObject({
 
 export const CanonSchema = z.enum(["manga", "anime_only", "movie", "other"]);
 
-export const FirstAppearanceSchema = z.strictObject({
-  chapter: z.number().int().nonnegative().optional(),
-  episode: positiveInt.optional(),
-});
+export const FirstAppearanceSchema = z
+  .strictObject({
+    chapter: z.number().int().nonnegative().optional(),
+    episode: positiveInt.optional(),
+    volume: positiveInt
+      .optional()
+      .describe(
+        "Volume whose extra pages, such as an SBS, first show or name a record that appears in no chapter. " +
+          "Spoiler filters count it from the last chapter out when the volume was released.",
+      ),
+  })
+  .refine((first) => first.chapter === undefined || first.volume === undefined, {
+    message: "a first appearance in a chapter needs no volume",
+  });
 
 /** Chapter by which a reader can know this value. Without it, spoiler filters hide the value. */
 export const RevealedChapterSchema = z.number().int().nonnegative();

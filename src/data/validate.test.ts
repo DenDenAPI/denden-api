@@ -217,6 +217,38 @@ describe("validateDataset", () => {
     expect(issues).toContain("characters/first-character: origin region chapter must come before the origin chapter");
   });
 
+  it("dates a first appearance in a volume by the last chapter out when the volume was released", () => {
+    const root = dataset();
+    for (let number = 1; number <= 10; number += 1) {
+      const day = String(number).padStart(2, "0");
+      write(root, "chapters", `chapter-${number}`, {
+        slug: `chapter-${number}`,
+        number,
+        name: { en: `Chapter ${number}` },
+        release_date: `2000-01-${day}`,
+      });
+    }
+    write(root, "volumes", volume.slug, { ...volume, release_date: "2000-01-05" });
+    const character = (slug: string, first: object, revealed: number) =>
+      write(root, "characters", slug, {
+        slug,
+        name: { en: slug },
+        canon: "manga",
+        status: "alive",
+        status_revealed_chapter: revealed,
+        first_appearance: first,
+      });
+    character("early", { volume: 1 }, 4);
+    character("on-time", { volume: 1 }, 5);
+    character("unknown-volume", { volume: 2 }, 5);
+    character("both", { chapter: 1, volume: 1 }, 5);
+    const { issues } = validateDataset(root);
+    expect(issues).toContain("characters/early: revealed chapter 4 is before the first appearance");
+    expect(issues.filter((issue) => issue.startsWith("characters/on-time"))).toEqual([]);
+    expect(issues).toContain("characters/unknown-volume: first volume 2 is unknown or has no release date");
+    expect(issues.some((issue) => issue.includes("a first appearance in a chapter needs no volume"))).toBe(true);
+  });
+
   it("rejects a cycle between parent locations", () => {
     const root = dataset();
     for (const [slug, parent] of [["island-a", "island-b"], ["island-b", "island-a"]] as const) {
