@@ -8,6 +8,7 @@ import { ChapterSchema, type Chapter } from "../schemas/chapter.js";
 import { CharacterSchema, type Character } from "../schemas/character.js";
 import type { CharacterRef, EntityRef, FirstAppearance, Span } from "../schemas/common.js";
 import { CrewSchema, type Crew } from "../schemas/crew.js";
+import { debutResolver } from "./debut.js";
 import { DevilFruitSchema, type DevilFruit } from "../schemas/devil-fruit.js";
 import { EpisodeSchema, type Episode } from "../schemas/episode.js";
 import { LocationSchema, type Location } from "../schemas/location.js";
@@ -192,8 +193,12 @@ function checkFirstAppearance(
   first: FirstAppearance | undefined,
   chapters: Set<number>,
   episodes: Set<number>,
+  volumeChapter: (volume: number) => number | undefined,
   issues: string[],
 ): void {
+  if (first?.volume !== undefined && volumeChapter(first.volume) === undefined) {
+    issues.push(`${label}: first volume ${first.volume} is unknown or has no release date`);
+  }
   if (first?.chapter !== undefined && !chapters.has(first.chapter)) {
     issues.push(`${label}: unknown first chapter ${first.chapter}`);
   }
@@ -236,6 +241,7 @@ function checkCharacters(
   dataset: Dataset,
   known: Record<EntityRef["type"], Set<string>>,
   chapters: Set<number>,
+  debutOf: (first: FirstAppearance | undefined) => number | undefined,
   issues: string[],
 ): void {
   for (const character of dataset.characters) {
@@ -279,7 +285,7 @@ function checkCharacters(
         ...(character.heights ?? []),
       ].map((item) => item.revealed_chapter),
     ].filter((chapter) => chapter !== undefined);
-    const debut = character.first_appearance?.chapter;
+    const debut = debutOf(character.first_appearance);
     const endOf = (alias: { cover_until?: number | undefined; cover_always?: true | undefined }) =>
       alias.cover_always ? Infinity : (alias.cover_until as number);
     const covers = (character.aliases ?? [])
@@ -352,9 +358,10 @@ function checkEntities(
   };
 
   const characters = new Set(dataset.characters.map((character) => character.slug));
+  const { volumeChapter, debut } = debutResolver(dataset.chapters, dataset.volumes);
   for (const name of ["devil-fruits", "crews", "organizations", "locations", "ships", "characters"] as const) {
     for (const record of dataset[name]) {
-      checkFirstAppearance(`${name}/${record.slug}`, record.first_appearance, chapters, episodes, issues);
+      checkFirstAppearance(`${name}/${record.slug}`, record.first_appearance, chapters, episodes, volumeChapter, issues);
     }
   }
   for (const crew of dataset.crews) {
@@ -382,7 +389,7 @@ function checkEntities(
     checkEntityRefs(`ships/${ship.slug} affiliations`, ship.affiliations, known, issues);
   }
   checkLocationParents(dataset.locations, issues);
-  checkCharacters(dataset, known, chapters, issues);
+  checkCharacters(dataset, known, chapters, debut, issues);
 }
 
 function checkAttribution(root: string, dataset: Dataset, issues: string[]): void {
