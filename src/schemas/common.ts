@@ -94,7 +94,11 @@ export const RelationKindSchema = z.enum([
   "base",
   // Travels with a crew without being a member (Toki with the Roger Pirates).
   "passenger",
-]).describe("How the character is linked: base and captivity are used on residences, passenger on crews.");
+  // Rules or administers a place without living there (the Charlotte ministers' islands). On residences.
+  "governance",
+]).describe(
+  "How the character is linked: base, captivity and governance are used on residences, passenger on crews.",
+);
 
 export const EntityRefSchema = z.strictObject({
   type: z.enum(["crew", "organization", "location"]),

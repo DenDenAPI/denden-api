@@ -105,6 +105,7 @@ export const CODE_LABELS = {
     service: "Service",
     base: "Base",
     passenger: "Passenger",
+    governance: "Governance",
   },
   arc_kinds: { cover_story: "Cover story", filler: "Filler", special: "Special", story: "Story" },
   episode_kinds: { regular: "Regular", special: "Special" },
