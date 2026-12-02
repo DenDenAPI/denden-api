@@ -254,7 +254,10 @@ export function createOpenApiDocument(summary: DatasetSummary): JsonSchema {
       additionalProperties: false,
       properties: {
         language: { type: "string", enum: ["es"] },
-        reviewed: { type: "boolean" },
+        reviewed: {
+          type: "boolean",
+          description: "True when a person has reviewed every translated text in this response. Text without a translation does not count.",
+        },
       },
     },
     RelationReference: {

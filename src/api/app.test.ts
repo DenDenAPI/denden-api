@@ -349,6 +349,23 @@ describe("Spanish translations", () => {
     expect(generic.species).toEqual([{ id: "human", label: "Humano" }]);
   });
 
+  it("marks a response reviewed only when every glossary term in it is reviewed", () => {
+    const glossary = {
+      occupations: { Cook: ["Cocinero", "Cocinera"] },
+      regions: { "East Blue": "East Blue" },
+      character_statuses: { alive: ["Vivo", "Viva"] },
+      reviewed: { occupations: ["Cook"], character_statuses: ["alive"] },
+    } as unknown as Glossary;
+    const reviewed = (body: Record<string, unknown>, translations: Glossary | null = glossary) =>
+      (localizeBody("characters", body, translations).translation as { reviewed: boolean }).reviewed;
+
+    // A term without a translation keeps its original text and does not count.
+    expect(reviewed({ status: "alive", occupations: [{ name: "Cook" }, { name: "Pirate" }] })).toBe(true);
+    expect(reviewed({ status: "alive", origin: { region: "East Blue" } })).toBe(false);
+    expect(reviewed({}, null)).toBe(false);
+    expect(localizeBody("characters", {}, undefined).translation).toBeUndefined();
+  });
+
   it("serves display text for technical codes", async () => {
     const english = await json("/api/v1/labels");
     expect(english.language).toBe("en");

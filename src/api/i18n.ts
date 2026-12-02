@@ -1,4 +1,4 @@
-import type { Glossary } from "../schemas/glossary.js";
+import type { Glossary, GlossarySection } from "../schemas/glossary.js";
 import type { CollectionName } from "./resources.js";
 
 type Json = Record<string, unknown>;
@@ -16,16 +16,16 @@ const NAME_SECTIONS = {
   locations: "locations",
   ships: "ships",
   "devil-fruits": "devil_fruits",
-} as const satisfies Partial<Record<CollectionName, keyof Glossary>>;
+} as const satisfies Partial<Record<CollectionName, GlossarySection>>;
 
 const REFERENCE_URL = /^\/api\/v1\/([a-z-]+)\//;
 
-export function nameSection(collection: string): keyof Glossary | undefined {
+export function nameSection(collection: string): GlossarySection | undefined {
   return Object.hasOwn(NAME_SECTIONS, collection) ? NAME_SECTIONS[collection as keyof typeof NAME_SECTIONS] : undefined;
 }
 
 /** Every translated form of a text (both genders when there are two), or none. Used to index searches. */
-export function translatedForms(glossary: Glossary | undefined, section: keyof Glossary, text: string): string[] {
+export function translatedForms(glossary: Glossary | undefined, section: GlossarySection, text: string): string[] {
   const rows = glossary?.[section];
   if (!rows || !Object.hasOwn(rows, text)) return [];
   const value = rows[text];
@@ -33,11 +33,18 @@ export function translatedForms(glossary: Glossary | undefined, section: keyof G
   return typeof value === "string" ? [value] : [...value];
 }
 
-function translate(glossary: Translations, section: keyof Glossary, text: string, female = false): string {
+/**
+ * Glossary terms used while localizing one body, to tell whether all of its Spanish text is reviewed.
+ * Localizing is synchronous, so one module-level list is enough.
+ */
+let used: [GlossarySection, string][] | undefined;
+
+function translate(glossary: Translations, section: GlossarySection, text: string, female = false): string {
   const rows = glossary?.[section];
   if (!rows || !Object.hasOwn(rows, text)) return text;
   const value = rows[text];
   if (value === undefined) return text;
+  used?.push([section, text]);
   return typeof value === "string" ? value : value[female ? 1 : 0];
 }
 
@@ -120,9 +127,10 @@ type Gender = "male" | "female" | undefined;
 /** Masculine and feminine forms. The masculine form is also the generic one. */
 function codeForms(glossary: Translations, section: CodeSection, code: string): [string, string] {
   const english = (CODE_LABELS[section] as Record<string, string>)[code] ?? code;
-  const rows = glossary?.[section as keyof Glossary];
+  const rows = glossary?.[section as GlossarySection];
   const value = rows && Object.hasOwn(rows, code) ? rows[code] : undefined;
   if (value === undefined) return [english, english];
+  used?.push([section as GlossarySection, code]);
   return typeof value === "string" ? [value, value] : value;
 }
 
@@ -217,6 +225,31 @@ function labeled<T extends NameMap>(name: T, label?: string): T & { label: strin
  * Runs after spoiler redaction, so it only ever translates values that are already visible.
  */
 export function localizeBody(collection: CollectionName, body: Json, glossary: Translations): Json {
+  if (glossary === undefined) return localize(collection, body, glossary);
+  const outer = used;
+  used = [];
+  try {
+    const copy = localize(collection, body, glossary);
+    copy.translation = { language: "es", reviewed: glossary !== null && isReviewed(glossary, used) };
+    return copy;
+  } finally {
+    used = outer;
+  }
+}
+
+const reviewedSets = new WeakMap<Glossary, Map<string, Set<string>>>();
+
+/** True when every glossary term in the body has been reviewed. Text without a translation keeps its original. */
+function isReviewed(glossary: Glossary, terms: [GlossarySection, string][]): boolean {
+  let sets = reviewedSets.get(glossary);
+  if (!sets) {
+    sets = new Map(Object.entries(glossary.reviewed ?? {}).map(([section, keys]) => [section, new Set(keys)]));
+    reviewedSets.set(glossary, sets);
+  }
+  return terms.every(([section, key]) => sets.get(section)?.has(key) === true);
+}
+
+function localize(collection: CollectionName, body: Json, glossary: Translations): Json {
   const spanish = glossary !== undefined;
   const copy = (spanish ? localizeReferences(body, glossary) : { ...body }) as Json;
   // Read before `gender` becomes `{ id, label }`.
@@ -264,6 +297,5 @@ export function localizeBody(collection: CollectionName, body: Json, glossary: T
     const origin = copy.origin as { region?: string } | undefined;
     if (origin?.region) copy.origin = { ...origin, region: translate(glossary, "regions", origin.region) };
   }
-  copy.translation = { language: "es", reviewed: false };
   return copy;
 }

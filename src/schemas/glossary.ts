@@ -3,7 +3,7 @@ import { z } from "zod";
 const ValueSchema = z.union([z.string().min(1), z.tuple([z.string().min(1), z.string().min(1)])]);
 const SectionSchema = z.record(z.string(), ValueSchema);
 
-export const GlossarySchema = z.strictObject({
+const SectionsSchema = z.strictObject({
   occupations: SectionSchema,
   epithets: SectionSchema,
   aliases: SectionSchema,
@@ -31,5 +31,16 @@ export const GlossarySchema = z.strictObject({
   ships: SectionSchema.optional(),
   devil_fruits: SectionSchema.optional(),
 });
+
+/** `i18n/es/glossary.yaml`: the Spanish text of each English term or code, by section. */
+export const GlossaryFileSchema = SectionsSchema;
+
+export type GlossarySection = keyof z.infer<typeof SectionsSchema>;
+
+/** `i18n/es/reviewed.yaml`: the terms or codes whose Spanish text a person has reviewed, by section. */
+export const ReviewedSchema = z.partialRecord(SectionsSchema.keyof(), z.array(z.string().min(1)));
+
+/** The glossary asset the API serves: the glossary file plus its reviewed terms. */
+export const GlossarySchema = SectionsSchema.extend({ reviewed: ReviewedSchema.optional() });
 
 export type Glossary = z.infer<typeof GlossarySchema>;
